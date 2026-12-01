@@ -7,12 +7,16 @@ linker ${CC}
 srcflag -Iinclude
 srcflag -Iglad/include
 
+
+buildflag -lm
 buildflag -lSDL3
 buildflag -lGL
 
 check src/main.vert
 check src/main.frag
 src main.c
+
+src vectors.c
 
 srcdir glad/src
 src glad.c

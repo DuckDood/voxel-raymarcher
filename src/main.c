@@ -44,6 +44,8 @@ struct progstate {
 
 };
 
+
+
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 	*appstate = calloc(1, sizeof(struct progstate));
 
@@ -64,7 +66,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 		return SDL_APP_FAILURE;
 	}
 
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
 
 	st->window = SDL_CreateWindow("raymarcher", WIDTH, HEIGHT, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
@@ -165,6 +167,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 	glDeleteShader(vertex_shader);
 	glDeleteShader(fragment_shader);
 
+	st->cam_rotation = (vec3){0};
 
 	return SDL_APP_CONTINUE;
 }
@@ -189,6 +192,22 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
 		case SDL_EVENT_QUIT:
 			return SDL_APP_SUCCESS;
 			break;
+		case SDL_EVENT_WINDOW_RESIZED:
+			st->screen_width = event->window.data1;
+			st->screen_height = event->window.data2;
+			glViewport(0, 0, st->screen_width, st->screen_height);
+			break;
+		case SDL_EVENT_MOUSE_MOTION:
+			st->cam_rotation[0] += event->motion.yrel / st->screen_height;
+			st->cam_rotation[1] += event->motion.xrel / st->screen_height;
+
+			if(st->cam_rotation[0] < -3.141/2) st->cam_rotation[0] = -3.141/2;
+			if(st->cam_rotation[0] > 3.141/2) st->cam_rotation[0] = 3.141/2;
+
+			break;
+		case SDL_EVENT_MOUSE_BUTTON_DOWN:
+			SDL_SetWindowRelativeMouseMode(st->window, 1);
+			break;
 	}
 
 	return SDL_APP_CONTINUE;
@@ -197,8 +216,21 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
 SDL_AppResult SDL_AppIterate(void *appstate) {
 	struct progstate *st = appstate;
 
+	
+
+
+	mat4 camera_rotation_matrix = gen_rotation_matrix(st->cam_rotation[1], st->cam_rotation[0], st->cam_rotation[2]);
+
 	glClearColor(0, 0, 1, 1);
 	glClear(GL_COLOR_BUFFER_BIT);
+
+	glBindVertexArray(st->screen_tri_vao);
+	glUseProgram(st->screen_program);
+
+	glUniform2f(glGetUniformLocation(st->screen_program, "uResolution"), st->screen_width, st->screen_height);
+	glUniformMatrix4fv(glGetUniformLocation(st->screen_program, "uCameraRotation"), 1, GL_FALSE, (GLfloat*)&camera_rotation_matrix);
+
+	glDrawArrays(GL_TRIANGLES, 0, 3);
 
 	SDL_GL_SwapWindow(st->window);
 	return SDL_APP_CONTINUE;
