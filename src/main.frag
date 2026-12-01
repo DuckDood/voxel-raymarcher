@@ -16,6 +16,8 @@ vec3 environmentColor(vec3 direction) {
 }
 
 void main() {
-	vec3 rayDirection = (uCameraRotation * vec4(normalize(vec3(gl_FragCoord.xy / uResolution * 2.0 - 1.0, 1.0)), 1.0)).xyz;
+	vec2 aspectRatioVector = vec2(uResolution.x / uResolution.y, 1.0);
+
+	vec3 rayDirection = (uCameraRotation * vec4(normalize(vec3((gl_FragCoord.xy / uResolution * 2.0 - 1.0) * aspectRatioVector, 1.0)), 1.0)).xyz;
 	FragColor = vec4(environmentColor(rayDirection), 1.0);
 }
