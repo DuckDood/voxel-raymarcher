@@ -183,7 +183,23 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result) {
 }
 
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
+	struct progstate *st = appstate;
+
+	switch(event->type) {
+		case SDL_EVENT_QUIT:
+			return SDL_APP_SUCCESS;
+			break;
+	}
+
+	return SDL_APP_CONTINUE;
 }
 
 SDL_AppResult SDL_AppIterate(void *appstate) {
+	struct progstate *st = appstate;
+
+	glClearColor(0, 0, 1, 1);
+	glClear(GL_COLOR_BUFFER_BIT);
+
+	SDL_GL_SwapWindow(st->window);
+	return SDL_APP_CONTINUE;
 }
