@@ -6,7 +6,16 @@ out vec4 FragColor;
 uniform vec2 uResolution;
 uniform mat4 uCameraRotation;
 
+vec3 environmentColor(vec3 direction) {
+	vec3 groundSky = direction.y < 0.0? vec3(0.2) : vec3(0.7, 0.7, 0.9);
+	vec3 sunColor = vec3(1.0, 1.0, 0.6);
+	vec3 sunDirection = normalize(vec3(0.9, 1.0, 0.5));
+	float sunStrength = pow(max(dot(direction, sunDirection), 0.0), 100.0);
+
+	return groundSky + sunColor * sunStrength;
+}
+
 void main() {
 	vec3 rayDirection = (uCameraRotation * vec4(normalize(vec3(gl_FragCoord.xy / uResolution * 2.0 - 1.0, 1.0)), 1.0)).xyz;
-	FragColor = vec4(rayDirection, 1.0);
+	FragColor = vec4(environmentColor(rayDirection), 1.0);
 }
