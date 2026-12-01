@@ -1,0 +1,28 @@
+dir obj
+dir build
+
+compiler ${CC}
+linker ${CC}
+
+srcflag -Iinclude
+srcflag -Iglad/include
+
+buildflag -lSDL3
+buildflag -lGL
+
+check src/main.vert
+check src/main.frag
+src main.c
+
+srcdir glad/src
+src glad.c
+
+
+build voxel
+
+embedmake
+clean:
+	rm -r obj
+	rm -r build
+.PHONY: clean
+endmake
