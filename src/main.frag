@@ -39,16 +39,53 @@ void main() {
 
 	int count = 0;
 	bool hit = false;
-	vec3 texCoord = pixelCoordToTexCoord(rayPosition);
+
+	vec3 voxelCoord = rayPosition;
+	vec3 stepDir = sign(1./rayDirection);
+	vec3 select = sign(1./rayDirection) * 0.5 + 0.5;
 	while(true) {
-		vec3 texCoord = pixelCoordToTexCoord(rayPosition);
+		vec3 texCoord = pixelCoordToTexCoord(voxelCoord);
 		if(texture(uVoxelTexture, texCoord).x != 0) {
 			hit = true;
 			break;
 		}
-		rayPosition += rayDirection * 0.1;
 
-		if(count++ > 100) break;
+		vec3 planes = floor(voxelCoord) + select;
+		vec3 t = (planes - rayPosition) / rayDirection;
+
+		if(t.x < t.y) {
+			if(t.x < t.z) {
+				voxelCoord.x += stepDir.x;
+			} else {
+				voxelCoord.z += stepDir.z;
+			}
+		} else {
+			if(t.y < t.z) {
+				voxelCoord.y += stepDir.y;
+
+			} else {
+				voxelCoord.z += stepDir.z;
+			}
+		}
+
+		if(count++ > 1000) break;
+		/*vec3 texCoord = pixelCoordToTexCoord(rayPosition);
+		if(texture(uVoxelTexture, texCoord).x != 0) {
+			hit = true;
+			break;
+		}
+		//rayPosition += rayDirection * 0.1;
+		vec3 voxelIndex = floor(rayPosition);
+
+		float nextPlaneX = voxelIndex.x + float(rayDirection.x > 0);
+		float nextPlaneY = voxelIndex.y + float(rayDirection.y > 0);
+		float nextPlaneZ = voxelIndex.z + float(rayDirection.z > 0);
+
+		float tX = (nextPlaneX - rayPosition.x) / rayDirection.x;
+		float tY = (nextPlaneY - rayPosition.y) / rayDirection.y;
+		float tZ = (nextPlaneZ - rayPosition.z) / rayDirection.z;
+
+		if(count++ > 100) break;*/
 
 	}
 	FragColor = vec4(hit? vec3(1./(float(count) / 100.)) : environmentColor(rayDirection), 1.0);
