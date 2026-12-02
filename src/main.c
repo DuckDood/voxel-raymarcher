@@ -1,9 +1,10 @@
-#include <SDL3/SDL_video.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <math.h>
 
 #define SDL_MAIN_USE_CALLBACKS
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_video.h>
 #include <SDL3/SDL_main.h>
 
 #include <glad/glad.h>
@@ -31,6 +32,8 @@ struct progstate {
 	vec3 cam_rotation; // 0,1,2 for pitch,yaw,roll
 
 	GLuint voxel_texture;
+
+	GLubyte *voxel_data;
 };
 
 
@@ -85,6 +88,8 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 	}
 #endif
 
+	SDL_GL_SetSwapInterval(1);
+
 	GLfloat tri_vertices[6] = {
 		-5, -5,
 		5, -5,
@@ -124,18 +129,18 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 	glCompileShader(fragment_shader);
 
 	int compile_status;
-	GLchar info_log[512];
+	GLchar info_log[1024];
 
 	glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &compile_status);
 	if(!compile_status) {
-		glGetShaderInfoLog(vertex_shader, 512, NULL, info_log);
+		glGetShaderInfoLog(vertex_shader, 1024, NULL, info_log);
 		fprintf(stderr, "Failed to compile vertex shader:\n%s\n", info_log);
 		return SDL_APP_FAILURE;
 	}
 
 	glGetShaderiv(fragment_shader, GL_COMPILE_STATUS, &compile_status);
 	if(!compile_status) {
-		glGetShaderInfoLog(fragment_shader, 512, NULL, info_log);
+		glGetShaderInfoLog(fragment_shader, 1024, NULL, info_log);
 		fprintf(stderr, "Failed to compile fragment shader:\n%s\n", info_log);
 		return SDL_APP_FAILURE;
 	}
@@ -156,6 +161,10 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 	glDeleteShader(vertex_shader);
 	glDeleteShader(fragment_shader);
 
+	st->voxel_data = calloc(TEXTURE_DIMENSION*TEXTURE_DIMENSION*TEXTURE_DIMENSION, sizeof(GLubyte));
+	st->voxel_data[1] = 1;
+
+
 	glGenTextures(1, &st->voxel_texture);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_3D, st->voxel_texture);
@@ -167,7 +176,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-	glTexImage3D(GL_TEXTURE_3D, 0, GL_R8I, TEXTURE_DIMENSION, TEXTURE_DIMENSION, TEXTURE_DIMENSION, 0, GL_RED, GL_UNSIGNED_BYTE, NULL);
+	glTexImage3D(GL_TEXTURE_3D, 0, GL_R8I, TEXTURE_DIMENSION, TEXTURE_DIMENSION, TEXTURE_DIMENSION, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, st->voxel_data);
 
 	st->cam_rotation = (vec3){0};
 
@@ -220,6 +229,28 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
 SDL_AppResult SDL_AppIterate(void *appstate) {
 	struct progstate *st = appstate;
 
+	const _Bool *kbd_state = SDL_GetKeyboardState(NULL);
+
+	if(kbd_state[SDL_SCANCODE_W]) {
+		st->cam_pos[0] += sin(st->cam_rotation[1]) * 1;
+		st->cam_pos[2] += cos(st->cam_rotation[1]) * 1;
+	}
+
+	if(kbd_state[SDL_SCANCODE_S]) {
+		st->cam_pos[0] -= sin(st->cam_rotation[1]) * 1;
+		st->cam_pos[2] -= cos(st->cam_rotation[1]) * 1;
+	}
+
+	if(kbd_state[SDL_SCANCODE_A]) {
+		st->cam_pos[0] -= cos(st->cam_rotation[1]) * 1;
+		st->cam_pos[2] += sin(st->cam_rotation[1]) * 1;
+	}
+
+	if(kbd_state[SDL_SCANCODE_D]) {
+		st->cam_pos[0] += cos(st->cam_rotation[1]) * 1;
+		st->cam_pos[2] -= sin(st->cam_rotation[1]) * 1;
+	}
+
 	
 
 
@@ -234,6 +265,7 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
 	glUniform2f(glGetUniformLocation(st->screen_program, "uResolution"), st->screen_width, st->screen_height);
 	glUniformMatrix4fv(glGetUniformLocation(st->screen_program, "uCameraRotation"), 1, GL_FALSE, (GLfloat*)&camera_rotation_matrix);
 	glUniform3fv(glGetUniformLocation(st->screen_program, "uCameraPosition"), 1, (GLfloat*)&st->cam_pos);
+	glUniform1i(glGetUniformLocation(st->screen_program, "uTextureDimension"), TEXTURE_DIMENSION);
 
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 
