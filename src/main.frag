@@ -1,10 +1,15 @@
 #version 300 es
 precision highp float;
+precision highp isampler3D;
 
 out vec4 FragColor;
 
 uniform vec2 uResolution;
+
 uniform mat4 uCameraRotation;
+uniform vec3 uCameraPosition;
+
+uniform isampler3D voxelTexture;
 
 vec3 sunDirection = normalize(vec3(0.9, 1.0, 0.5));
 
@@ -19,6 +24,7 @@ vec3 environmentColor(vec3 direction) {
 void main() {
 	vec2 aspectRatioVector = vec2(uResolution.x / uResolution.y, 1.0);
 
+	vec3 rayPosition = uCameraPosition;
 	vec3 rayDirection = (uCameraRotation * vec4(normalize(vec3((gl_FragCoord.xy / uResolution * 2.0 - 1.0) * aspectRatioVector, 1.0)), 1.0)).xyz;
 	FragColor = vec4(environmentColor(rayDirection), 1.0);
 }

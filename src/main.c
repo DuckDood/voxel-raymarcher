@@ -13,6 +13,8 @@
 #define WIDTH 800
 #define HEIGHT 600
 
+#define TEXTURE_DIMENSION 256
+
 struct progstate {
 	SDL_Window *window;
 	SDL_GLContext gl_context;
@@ -28,20 +30,7 @@ struct progstate {
 	vec3 cam_pos;
 	vec3 cam_rotation; // 0,1,2 for pitch,yaw,roll
 
-	GLuint uniform_buffers[2];
-
-	int lod_count;
-	int lods_per_tex;
-
-	GLuint grid_textures[8];
-
-
-	GLuint cache_textures[8];
-
-
-	GLuint grid_program;
-	GLuint cache_program;
-
+	GLuint voxel_texture;
 };
 
 
@@ -167,6 +156,19 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 	glDeleteShader(vertex_shader);
 	glDeleteShader(fragment_shader);
 
+	glGenTextures(1, &st->voxel_texture);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_3D, st->voxel_texture);
+	
+	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
+	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
+	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+	glTexImage3D(GL_TEXTURE_3D, 0, GL_R8I, TEXTURE_DIMENSION, TEXTURE_DIMENSION, TEXTURE_DIMENSION, 0, GL_RED, GL_UNSIGNED_BYTE, NULL);
+
 	st->cam_rotation = (vec3){0};
 
 	return SDL_APP_CONTINUE;
@@ -180,6 +182,8 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result) {
 	glDeleteBuffers(1, &st->screen_tri_vbo);
 
 	glDeleteProgram(st->screen_program);
+
+	glDeleteTextures(1, &st->voxel_texture);
 
 	SDL_GL_DestroyContext(st->gl_context);
 	SDL_DestroyWindow(st->window);
@@ -229,6 +233,7 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
 
 	glUniform2f(glGetUniformLocation(st->screen_program, "uResolution"), st->screen_width, st->screen_height);
 	glUniformMatrix4fv(glGetUniformLocation(st->screen_program, "uCameraRotation"), 1, GL_FALSE, (GLfloat*)&camera_rotation_matrix);
+	glUniform3fv(glGetUniformLocation(st->screen_program, "uCameraPosition"), 1, (GLfloat*)&st->cam_pos);
 
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 
