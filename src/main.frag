@@ -46,7 +46,7 @@ void main() {
 			hit = true;
 			break;
 		}
-		rayPosition += rayDirection + 0.1;
+		rayPosition += rayDirection * 0.1;
 
 		if(count++ > 100) break;
 
