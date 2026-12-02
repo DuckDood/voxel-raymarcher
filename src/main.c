@@ -163,6 +163,10 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 
 	st->voxel_data = calloc(TEXTURE_DIMENSION*TEXTURE_DIMENSION*TEXTURE_DIMENSION, sizeof(GLubyte));
 	st->voxel_data[1] = 1;
+	st->voxel_data[2] = 1;
+	st->voxel_data[3] = 1;
+	st->voxel_data[256] = 1;
+	st->voxel_data[260] = 1;
 
 
 	glGenTextures(1, &st->voxel_texture);
@@ -232,13 +236,15 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
 	const _Bool *kbd_state = SDL_GetKeyboardState(NULL);
 
 	if(kbd_state[SDL_SCANCODE_W]) {
-		st->cam_pos[0] += sin(st->cam_rotation[1]) * 1;
-		st->cam_pos[2] += cos(st->cam_rotation[1]) * 1;
+		st->cam_pos[0] += sin(st->cam_rotation[1]) * cos(st->cam_rotation[0]);
+		st->cam_pos[2] += cos(st->cam_rotation[1]) * cos(st->cam_rotation[0]);
+		st->cam_pos[1] -= sin(st->cam_rotation[0]);
 	}
 
 	if(kbd_state[SDL_SCANCODE_S]) {
-		st->cam_pos[0] -= sin(st->cam_rotation[1]) * 1;
-		st->cam_pos[2] -= cos(st->cam_rotation[1]) * 1;
+		st->cam_pos[0] -= sin(st->cam_rotation[1]) * cos(st->cam_rotation[0]);
+		st->cam_pos[2] -= cos(st->cam_rotation[1]) * cos(st->cam_rotation[0]);
+		st->cam_pos[1] += sin(st->cam_rotation[0]);
 	}
 
 	if(kbd_state[SDL_SCANCODE_A]) {
