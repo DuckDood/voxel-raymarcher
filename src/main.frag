@@ -74,14 +74,29 @@ void main() {
 		hitBoundingBox = false;
 	}
 
+	if(tMin.z > tMin.x) tMin.x = tMin.z;
+	if(tMax.z < tMax.x) tMax.x = tMax.z;
+
+	if(tMin.x > tMax.x) {
+		temp = tMax.x;
+		tMax.x = tMin.x;
+		tMin.x = temp;
+	}
+
+	//if(tMin.x < 0.) hitBoundingBox = false;
+	if(tMin.x < 0. && tMax.x < 0.) hitBoundingBox = false;
+	if(tMin.x < 0.) tMin.x = 0.;
+
+
 	
 
-	if(hitBoundingBox) {
+	/*if(hitBoundingBox) {
 		FragColor = vec4(1.0, 0.0, 0.0, 1.0);
 	} else {
 		FragColor = vec4(environmentColor(rayDirection), 1.0);
 	}
-	return;
+	return;*/
+	rayPosition += rayDirection * (tMin.x + 0.00001);
 
 	bool hit = false;
 
@@ -89,8 +104,9 @@ void main() {
 	vec3 voxelCoord = rayPosition;
 	vec3 stepDir = sign(1./rayDirection);
 	vec3 select = sign(1./rayDirection) * 0.5 + 0.5;
-	while(true) {
+	while(hitBoundingBox) {
 		vec3 texCoord = pixelCoordToTexCoord(voxelCoord);
+		if(max(max(texCoord.x, texCoord.y), texCoord.z) >= 1. || min(min(texCoord.x, texCoord.y), texCoord.z) <= 0.) break;
 		if(texture(uVoxelTexture, texCoord).x != 0) {
 			hit = true;
 			break;
@@ -113,7 +129,7 @@ void main() {
 				voxelCoord.z += stepDir.z;
 			}
 		}
-		if(count++ > 1000) break;
+		//if(count++ > 1000) break;
 	}
-	FragColor = vec4(hit? vec3(1./(float(count) / 100.)) : environmentColor(rayDirection), 1.0);
+	FragColor = vec4(hit? vec3(1./(float(count) / 100.)) : environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
 }
