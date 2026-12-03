@@ -105,7 +105,7 @@ void main() {
 		FragColor = vec4(environmentColor(rayDirection), 1.0);
 	}
 	return;*/
-	rayPosition += rayDirection * (tMin.x + 0.00001);
+	rayPosition += rayDirection * (tMin.x + 0.01);
 
 	bool hit = false;
 
