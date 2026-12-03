@@ -42,6 +42,7 @@ void main() {
 
 	// https://www.scratchapixel.com/lessons/3d-basic-rendering/minimal-ray-tracer-rendering-simple-shapes//ray-box-intersection.html
 	bool hitBoundingBox = true;
+	vec3 normal = vec3(1., 0., 0.);
 
 	vec3 tMin = (vec3(0) - rayPosition) / rayDirection;
 	vec3 tMax = (vec3(uTextureDimension) - rayPosition) / rayDirection;
@@ -67,15 +68,23 @@ void main() {
 		hitBoundingBox = false;
 	}
 
-	if(tMin.y > tMin.x) tMin.x = tMin.y;
+	if(tMin.y > tMin.x) {
+		tMin.x = tMin.y;
+		normal = vec3(0., 1., 0.);
+	}
 	if(tMax.y < tMax.x) tMax.x = tMax.y;
 
 	if((tMin.x > tMax.z) || (tMin.z > tMax.x)) {
 		hitBoundingBox = false;
 	}
 
-	if(tMin.z > tMin.x) tMin.x = tMin.z;
-	if(tMax.z < tMax.x) tMax.x = tMax.z;
+	if(tMin.z > tMin.x) {
+		tMin.x = tMin.z;
+		normal = vec3(0., 0., 1.);
+	}
+	if(tMax.z < tMax.x) {
+		tMax.x = tMax.z;
+	}
 
 	if(tMin.x > tMax.x) {
 		temp = tMax.x;
@@ -118,18 +127,25 @@ void main() {
 		if(t.x < t.y) {
 			if(t.x < t.z) {
 				voxelCoord.x += stepDir.x;
+				normal = vec3(1., 0., 0.);
 			} else {
 				voxelCoord.z += stepDir.z;
+				normal = vec3(0., 0., 1.);
 			}
 		} else {
 			if(t.y < t.z) {
 				voxelCoord.y += stepDir.y;
+				normal = vec3(0., 1., 0.);
 
 			} else {
 				voxelCoord.z += stepDir.z;
+				normal = vec3(0., 0., 1.);
 			}
 		}
-		//if(count++ > 1000) break;
+		if(count++ > 1000) break;
 	}
-	FragColor = vec4(hit? vec3(1./(float(count) / 100.)) : environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
+
+
+	normal *= -stepDir;
+	FragColor = vec4(hit? vec3(dot(normal, sunDirection) * 0.5 + 0.5): environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
 }
