@@ -162,11 +162,19 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 	glDeleteShader(fragment_shader);
 
 	st->voxel_data = calloc(TEXTURE_DIMENSION*TEXTURE_DIMENSION*TEXTURE_DIMENSION, sizeof(GLubyte));
-	st->voxel_data[1] = 1;
-	st->voxel_data[2] = 1;
-	st->voxel_data[3] = 1;
-	st->voxel_data[256] = 1;
-	st->voxel_data[260] = 1;
+	//st->voxel_data[1] = 1;
+	//st->voxel_data[2] = 1;
+	//st->voxel_data[3] = 1;
+	//st->voxel_data[256] = 1;
+	//st->voxel_data[260] = 1;
+	for(int i = 0; i < TEXTURE_DIMENSION; ++i) {
+		float height = sin(i / 10.) * 10 + 20;
+		for(int j = 0; j < TEXTURE_DIMENSION; ++j) {
+			for(int k = 0; k < (int)height; ++k) {
+				st->voxel_data[i + k * TEXTURE_DIMENSION + j * TEXTURE_DIMENSION * TEXTURE_DIMENSION] = 1;
+			}
+		}
+	}
 
 
 	glGenTextures(1, &st->voxel_texture);
