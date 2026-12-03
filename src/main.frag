@@ -38,8 +38,54 @@ void main() {
 	vec3 rayDirection = (uCameraRotation * vec4(normalize(vec3((gl_FragCoord.xy / uResolution * 2.0 - 1.0) * aspectRatioVector, 1.0)), 1.0)).xyz;
 
 	int count = 0;
+
+
+	// https://www.scratchapixel.com/lessons/3d-basic-rendering/minimal-ray-tracer-rendering-simple-shapes//ray-box-intersection.html
+	bool hitBoundingBox = true;
+
+	vec3 tMin = (vec3(0) - rayPosition) / rayDirection;
+	vec3 tMax = (vec3(uTextureDimension) - rayPosition) / rayDirection;
+	float temp;
+
+	if(tMin.x > tMax.x) {
+		temp = tMax.x;
+		tMax.x = tMin.x;
+		tMin.x = temp;
+	}
+	if(tMin.y > tMax.y) {
+		temp = tMax.y;
+		tMax.y = tMin.y;
+		tMin.y = temp;
+	}
+	if(tMin.z > tMax.z) {
+		temp = tMax.z;
+		tMax.z = tMin.z;
+		tMin.z = temp;
+	}
+
+	if((tMin.x > tMax.y) || (tMin.y > tMax.x)) {
+		hitBoundingBox = false;
+	}
+
+	if(tMin.y > tMin.x) tMin.x = tMin.y;
+	if(tMax.y < tMax.x) tMax.x = tMax.y;
+
+	if((tMin.x > tMax.z) || (tMin.z > tMax.x)) {
+		hitBoundingBox = false;
+	}
+
+	
+
+	if(hitBoundingBox) {
+		FragColor = vec4(1.0, 0.0, 0.0, 1.0);
+	} else {
+		FragColor = vec4(environmentColor(rayDirection), 1.0);
+	}
+	return;
+
 	bool hit = false;
 
+	// https://www.youtube.com/watch?v=ztkh1r1ioZo
 	vec3 voxelCoord = rayPosition;
 	vec3 stepDir = sign(1./rayDirection);
 	vec3 select = sign(1./rayDirection) * 0.5 + 0.5;
@@ -67,26 +113,7 @@ void main() {
 				voxelCoord.z += stepDir.z;
 			}
 		}
-
 		if(count++ > 1000) break;
-		/*vec3 texCoord = pixelCoordToTexCoord(rayPosition);
-		if(texture(uVoxelTexture, texCoord).x != 0) {
-			hit = true;
-			break;
-		}
-		//rayPosition += rayDirection * 0.1;
-		vec3 voxelIndex = floor(rayPosition);
-
-		float nextPlaneX = voxelIndex.x + float(rayDirection.x > 0);
-		float nextPlaneY = voxelIndex.y + float(rayDirection.y > 0);
-		float nextPlaneZ = voxelIndex.z + float(rayDirection.z > 0);
-
-		float tX = (nextPlaneX - rayPosition.x) / rayDirection.x;
-		float tY = (nextPlaneY - rayPosition.y) / rayDirection.y;
-		float tZ = (nextPlaneZ - rayPosition.z) / rayDirection.z;
-
-		if(count++ > 100) break;*/
-
 	}
 	FragColor = vec4(hit? vec3(1./(float(count) / 100.)) : environmentColor(rayDirection), 1.0);
 }
