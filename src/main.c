@@ -1,3 +1,5 @@
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_surface.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
@@ -32,6 +34,8 @@ struct progstate {
 	vec3 cam_rotation; // 0,1,2 for pitch,yaw,roll
 
 	GLuint voxel_texture;
+
+	GLuint face_texture;
 
 	GLubyte *voxel_data;
 };
@@ -190,6 +194,26 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 
 	glTexImage3D(GL_TEXTURE_3D, 0, GL_R8I, TEXTURE_DIMENSION, TEXTURE_DIMENSION, TEXTURE_DIMENSION, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, st->voxel_data);
 
+	glGenTextures(1, &st->face_texture);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, st->face_texture);
+
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+	SDL_Surface *dirt_texture_im = SDL_LoadPNG("res/dirt.png");
+	SDL_Surface *dirt_texture = SDL_ConvertSurface(dirt_texture_im, SDL_PIXELFORMAT_RGBA32);
+	printf("w: %i, h: %i, stride: %i, form: %i\n", dirt_texture->w, dirt_texture->h, dirt_texture->pitch, dirt_texture->format);
+
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, dirt_texture->w, dirt_texture->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, dirt_texture->pixels);
+	glGenerateMipmap(GL_TEXTURE_2D);
+	SDL_DestroySurface(dirt_texture);
+	SDL_DestroySurface(dirt_texture_im);
+	
+
 	st->cam_rotation = (vec3){0};
 
 	return SDL_APP_CONTINUE;
@@ -276,10 +300,20 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
 	glBindVertexArray(st->screen_tri_vao);
 	glUseProgram(st->screen_program);
 
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_3D, st->voxel_texture);
+
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, st->face_texture);
+
 	glUniform2f(glGetUniformLocation(st->screen_program, "uResolution"), st->screen_width, st->screen_height);
 	glUniformMatrix4fv(glGetUniformLocation(st->screen_program, "uCameraRotation"), 1, GL_FALSE, (GLfloat*)&camera_rotation_matrix);
 	glUniform3fv(glGetUniformLocation(st->screen_program, "uCameraPosition"), 1, (GLfloat*)&st->cam_pos);
 	glUniform1i(glGetUniformLocation(st->screen_program, "uTextureDimension"), TEXTURE_DIMENSION);
+
+	glUniform1i(glGetUniformLocation(st->screen_program, "uVoxelTexture"), 0);
+	glUniform1i(glGetUniformLocation(st->screen_program, "uFaceTexture"), 1);
+
 
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 

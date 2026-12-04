@@ -14,6 +14,8 @@ uniform isampler3D uVoxelTexture;
 uniform int uTextureDimension;
 uniform float uTextureWorldLength;
 
+uniform sampler2D uFaceTexture;
+
 
 vec3 sunDirection = normalize(vec3(0.9, 1.0, 0.5));
 
@@ -180,5 +182,6 @@ void main() {
 	}
 
 	normal *= -stepDir;
-	FragColor = vec4(hit? /*vec3(fract(voxelUV), 0., 0.) * vec3(dot(normal, sunDirection) * 0.5 + 0.5)*/ vec3(voxelUV, 0.): environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
+	vec3 color = texture(uFaceTexture, voxelUV).xyz;
+	FragColor = vec4(hit? color *  (dot(normal, sunDirection) * 0.5 + 0.5): environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
 }
