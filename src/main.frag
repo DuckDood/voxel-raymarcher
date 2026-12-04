@@ -33,15 +33,14 @@ vec3 pixelCoordToTexCoord(vec3 coordinate) {
 
 
 
-void main() {
-	vec2 aspectRatioVector = vec2(uResolution.x / uResolution.y, 1.0);
+struct rayInfo {
+	bool hit;
+	vec3 normal;
+	vec2 uv;
+	vec3 position;
+};
 
-	vec3 rayPosition = uCameraPosition;
-	vec3 rayDirection = (uCameraRotation * vec4(normalize(vec3((gl_FragCoord.xy / uResolution * 2.0 - 1.0) * aspectRatioVector, 1.0)), 1.0)).xyz;
-
-	int count = 0;
-
-
+rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 	// https://www.scratchapixel.com/lessons/3d-basic-rendering/minimal-ray-tracer-rendering-simple-shapes//ray-box-intersection.html
 	bool hitBoundingBox = true;
 	vec3 normal = vec3(1., 0., 0.);
@@ -97,7 +96,6 @@ void main() {
 		tMin.x = temp;
 	}
 
-	//if(tMin.x < 0.) hitBoundingBox = false;
 	if(tMin.x < 0. && tMax.x < 0.) hitBoundingBox = false;
 	if(!(tMin.x < 0.)) { 
 		rayPosition += rayDirection * (tMin.x + 0.08);
@@ -105,13 +103,6 @@ void main() {
 
 
 	
-
-	/*if(hitBoundingBox) {
-		FragColor = vec4(1.0, 0.0, 0.0, 1.0);
-	} else {
-		FragColor = vec4(environmentColor(rayDirection), 1.0);
-	}
-	return;*/
 
 	bool hit = false;
 
@@ -178,10 +169,32 @@ void main() {
 				t.z += delta.z;
 			}
 		}
-		if(count++ > 1000) break;
 	}
 
 	normal *= -stepDir;
-	vec3 color = texture(uFaceTexture, voxelUV).xyz;
-	FragColor = vec4(hit? color *  (dot(normal, sunDirection) * 0.5 + 0.5): environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
+
+	rayInfo info;
+	info.hit = hit;
+	info.normal = normal;
+	info.uv = voxelUV;
+	info.position = voxelCoord;
+
+	return info;
+}
+
+
+void main() {
+	vec2 aspectRatioVector = vec2(uResolution.x / uResolution.y, 1.0);
+
+	vec3 rayPosition = uCameraPosition;
+	vec3 rayDirection = (uCameraRotation * vec4(normalize(vec3((gl_FragCoord.xy / uResolution * 2.0 - 1.0) * aspectRatioVector, 1.0)), 1.0)).xyz;
+
+	int count = 0;
+
+
+	rayInfo info = castRay(rayPosition, rayDirection);
+	vec3 color = texture(uFaceTexture, info.uv).xyz;
+	//FragColor = vec4(hit? color *  (dot(normal, sunDirection) * 0.5 + 0.5): environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
+	float lightness = dot(info.normal, sunDirection) * 0.5 + 0.5;
+	FragColor = vec4(info.hit? color * lightness : environmentColor(rayDirection), 1.0);
 }
