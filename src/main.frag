@@ -43,6 +43,7 @@ void main() {
 	// https://www.scratchapixel.com/lessons/3d-basic-rendering/minimal-ray-tracer-rendering-simple-shapes//ray-box-intersection.html
 	bool hitBoundingBox = true;
 	vec3 normal = vec3(1., 0., 0.);
+	int bbHitAxis = 0;
 
 	vec3 tMin = (vec3(0) - rayPosition) / rayDirection;
 	vec3 tMax = (vec3(uTextureDimension) - rayPosition) / rayDirection;
@@ -71,6 +72,7 @@ void main() {
 	if(tMin.y > tMin.x) {
 		tMin.x = tMin.y;
 		normal = vec3(0., 1., 0.);
+		bbHitAxis = 1;
 	}
 	if(tMax.y < tMax.x) tMax.x = tMax.y;
 
@@ -81,6 +83,7 @@ void main() {
 	if(tMin.z > tMin.x) {
 		tMin.x = tMin.z;
 		normal = vec3(0., 0., 1.);
+		bbHitAxis = 2;
 	}
 	if(tMax.z < tMax.x) {
 		tMax.x = tMax.z;
@@ -94,7 +97,9 @@ void main() {
 
 	//if(tMin.x < 0.) hitBoundingBox = false;
 	if(tMin.x < 0. && tMax.x < 0.) hitBoundingBox = false;
-	if(tMin.x < 0.) tMin.x = 0.;
+	if(!(tMin.x < 0.)) { 
+		rayPosition += rayDirection * (tMin.x + 0.08);
+	}
 
 
 	
@@ -105,14 +110,29 @@ void main() {
 		FragColor = vec4(environmentColor(rayDirection), 1.0);
 	}
 	return;*/
-	rayPosition += rayDirection * (tMin.x + 0.01);
 
 	bool hit = false;
 
 	// https://www.youtube.com/watch?v=ztkh1r1ioZo
+	vec2 voxelUV;
+	switch(bbHitAxis) {
+		case 0:
+			voxelUV = fract(rayPosition.yz);
+			break;
+		case 1:
+			voxelUV = fract(rayPosition.xz);
+			break;
+		case 2:
+			voxelUV = fract(rayPosition.xy);
+			break;
+	}
 	vec3 voxelCoord = rayPosition;
 	vec3 stepDir = sign(1./rayDirection);
 	vec3 select = sign(1./rayDirection) * 0.5 + 0.5;
+	vec3 planes = floor(voxelCoord) + select;
+	vec3 delta = abs(1./rayDirection);
+	vec3 t = (planes - rayPosition) / rayDirection;
+
 	while(hitBoundingBox) {
 		vec3 texCoord = pixelCoordToTexCoord(voxelCoord);
 		if(max(max(texCoord.x, texCoord.y), texCoord.z) >= 1. || min(min(texCoord.x, texCoord.y), texCoord.z) <= 0.) break;
@@ -121,31 +141,44 @@ void main() {
 			break;
 		}
 
-		vec3 planes = floor(voxelCoord) + select;
-		vec3 t = (planes - rayPosition) / rayDirection;
+
 
 		if(t.x < t.y) {
 			if(t.x < t.z) {
+				float tAxis = t.x;
+				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
+				voxelUV = localPos.yz;
 				voxelCoord.x += stepDir.x;
 				normal = vec3(1., 0., 0.);
+				t.x += delta.x;
 			} else {
+				float tAxis = t.z;
+				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
+				voxelUV = localPos.xy;
 				voxelCoord.z += stepDir.z;
 				normal = vec3(0., 0., 1.);
+				t.z += delta.z;
 			}
 		} else {
 			if(t.y < t.z) {
+				float tAxis = t.y;
+				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
+				voxelUV = localPos.xz;
 				voxelCoord.y += stepDir.y;
 				normal = vec3(0., 1., 0.);
-
+				t.y += delta.y;
 			} else {
+				float tAxis = t.z;
+				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
+				voxelUV = localPos.xy;
 				voxelCoord.z += stepDir.z;
 				normal = vec3(0., 0., 1.);
+				t.z += delta.z;
 			}
 		}
 		if(count++ > 1000) break;
 	}
 
-
 	normal *= -stepDir;
-	FragColor = vec4(hit? vec3(dot(normal, sunDirection) * 0.5 + 0.5): environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
+	FragColor = vec4(hit? /*vec3(fract(voxelUV), 0., 0.) * vec3(dot(normal, sunDirection) * 0.5 + 0.5)*/ vec3(voxelUV, 0.): environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
 }
