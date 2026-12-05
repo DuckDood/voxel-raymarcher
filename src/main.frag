@@ -2,6 +2,8 @@
 precision highp float;
 precision highp isampler3D;
 
+uniform float uTime;
+
 out vec4 FragColor;
 
 uniform vec2 uResolution;
@@ -17,7 +19,7 @@ uniform float uTextureWorldLength;
 uniform sampler2D uFaceTexture;
 
 
-vec3 sunDirection = normalize(vec3(0.9, 1.0, 0.5));
+vec3 sunDirection = normalize(vec3(cos(0.), 1.0, sin(0.)));
 
 vec3 environmentColor(vec3 direction) {
 	vec3 groundSky = direction.y < 0.0? vec3(0.2) : vec3(0.7, 0.7, 0.9);
@@ -125,6 +127,7 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 	vec3 planes = floor(voxelCoord) + select;
 	vec3 delta = abs(1./rayDirection);
 	vec3 t = (planes - rayPosition) / rayDirection;
+	vec3 hitPos = voxelCoord;
 
 	while(hitBoundingBox) {
 		vec3 texCoord = pixelCoordToTexCoord(voxelCoord);
@@ -140,6 +143,7 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 			if(t.x < t.z) {
 				float tAxis = t.x;
 				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
+				hitPos = rayPosition + rayDirection * tAxis;
 				voxelUV = localPos.yz;
 				voxelCoord.x += stepDir.x;
 				normal = vec3(1., 0., 0.);
@@ -147,6 +151,7 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 			} else {
 				float tAxis = t.z;
 				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
+				hitPos = rayPosition + rayDirection * tAxis;
 				voxelUV = localPos.xy;
 				voxelCoord.z += stepDir.z;
 				normal = vec3(0., 0., 1.);
@@ -156,6 +161,7 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 			if(t.y < t.z) {
 				float tAxis = t.y;
 				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
+				hitPos = rayPosition + rayDirection * tAxis;
 				voxelUV = localPos.xz;
 				voxelCoord.y += stepDir.y;
 				normal = vec3(0., 1., 0.);
@@ -163,6 +169,7 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 			} else {
 				float tAxis = t.z;
 				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
+				hitPos = rayPosition + rayDirection * tAxis;
 				voxelUV = localPos.xy;
 				voxelCoord.z += stepDir.z;
 				normal = vec3(0., 0., 1.);
@@ -177,13 +184,14 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 	info.hit = hit;
 	info.normal = normal;
 	info.uv = voxelUV;
-	info.position = voxelCoord;
+	info.position = hitPos;
 
 	return info;
 }
 
 
 void main() {
+	sunDirection = normalize(vec3(cos(uTime), 0.75, sin(uTime)));
 	vec2 aspectRatioVector = vec2(uResolution.x / uResolution.y, 1.0);
 
 	vec3 rayPosition = uCameraPosition;
@@ -195,6 +203,10 @@ void main() {
 	rayInfo info = castRay(rayPosition, rayDirection);
 	vec3 color = texture(uFaceTexture, info.uv).xyz;
 	//FragColor = vec4(hit? color *  (dot(normal, sunDirection) * 0.5 + 0.5): environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
-	float lightness = dot(info.normal, sunDirection) * 0.5 + 0.5;
+	float lightness = dot(info.normal, sunDirection);
+	rayInfo shadowInfo = castRay(info.position + info.normal * 0.001, sunDirection);
+	if(shadowInfo.hit) lightness = 0.;
+
+	lightness = max(lightness, 0.25);
 	FragColor = vec4(info.hit? color * lightness : environmentColor(rayDirection), 1.0);
 }
