@@ -16,7 +16,7 @@
 #define WIDTH 800
 #define HEIGHT 600
 
-#define TEXTURE_DIMENSION 256
+#define TEXTURE_DIMENSION 512
 
 struct progstate {
 	SDL_Window *window;
@@ -201,6 +201,59 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
 	glTexImage3D(GL_TEXTURE_3D, 0, GL_R8I, TEXTURE_DIMENSION, TEXTURE_DIMENSION, TEXTURE_DIMENSION, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, st->voxel_data);
+	glGenerateMipmap(GL_TEXTURE_3D);
+
+	GLubyte *temp_octree_data = calloc((TEXTURE_DIMENSION / 2) * (TEXTURE_DIMENSION / 2) * (TEXTURE_DIMENSION / 2), sizeof(GLubyte));
+
+	for(int i = 1; i < 8; ++i) {
+		/*int octree_dimension = TEXTURE_DIMENSION / pow(2, i);
+		for(int width = 0; width < octree_dimension; ++width) {
+			for(int height = 0; height < octree_dimension; ++height) {
+				for(int depth = 0; depth < octree_dimension; ++depth) {
+					temp_octree_data[width + height * octree_dimension + depth * octree_dimension * octree_dimension] = 0;
+
+					for(int minor_width = 0; minor_width <= i; ++minor_width) {
+						for(int minor_height = 0; minor_height <= i; ++minor_height) {
+							for(int minor_depth = 0; minor_depth <= i; ++minor_depth) {
+								int total_width = width * i + minor_width;
+								int total_height = height * i + minor_height;
+								int total_depth = depth * i + minor_depth;
+								if(st->voxel_data[total_width + total_height * octree_dimension + total_depth * octree_dimension * octree_dimension] != 0) {
+									temp_octree_data[width + height * octree_dimension + depth * octree_dimension * octree_dimension] = 1;
+								}
+							}
+						}
+					}
+
+				}
+			}
+		}*/
+		int division_size = 1;
+		for(int j = 0; j < i; ++j) {
+			division_size *= 2;
+		}
+
+		for(int width = 0; width < TEXTURE_DIMENSION / division_size; ++width) {
+			for(int height = 0; height < TEXTURE_DIMENSION / division_size; ++height) {
+				for(int depth = 0; depth < TEXTURE_DIMENSION / division_size; ++depth) {
+					int filled = false;
+
+					for(int minor_width = 0; minor_width < division_size; ++minor_width) {
+						for(int minor_height = 0; minor_height < division_size; ++minor_height) {
+							for(int minor_depth = 0; minor_depth < division_size; ++minor_depth) {
+								filled = st->voxel_data[(division_size*width + minor_width) + (division_size*height + minor_height) * TEXTURE_DIMENSION + (division_size*depth + minor_depth) * TEXTURE_DIMENSION * TEXTURE_DIMENSION] || filled;
+							}
+						}
+					}
+					
+					temp_octree_data[width + height * TEXTURE_DIMENSION / division_size + depth * TEXTURE_DIMENSION / division_size * TEXTURE_DIMENSION / division_size] = filled;
+				}
+			}
+		}
+		glTexImage3D(GL_TEXTURE_3D, i, GL_R8I, TEXTURE_DIMENSION/division_size, TEXTURE_DIMENSION/division_size, TEXTURE_DIMENSION/division_size, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, temp_octree_data);
+	}
+
+	free(temp_octree_data);
 
 	glGenTextures(1, &st->face_texture);
 	glActiveTexture(GL_TEXTURE1);
@@ -214,7 +267,6 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 
 	SDL_Surface *dirt_texture_im = SDL_LoadPNG("res/dirt.png");
 	SDL_Surface *dirt_texture = SDL_ConvertSurface(dirt_texture_im, SDL_PIXELFORMAT_RGBA32);
-	printf("w: %i, h: %i, stride: %i, form: %i\n", dirt_texture->w, dirt_texture->h, dirt_texture->pitch, dirt_texture->format);
 
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, dirt_texture->w, dirt_texture->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, dirt_texture->pixels);
 	glGenerateMipmap(GL_TEXTURE_2D);
@@ -240,6 +292,9 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result) {
 
 	SDL_GL_DestroyContext(st->gl_context);
 	SDL_DestroyWindow(st->window);
+
+	free(st->voxel_data);
+	free(appstate);
 }
 
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {

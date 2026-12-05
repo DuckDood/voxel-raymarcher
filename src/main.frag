@@ -121,9 +121,11 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 			voxelUV = fract(rayPosition.xy);
 			break;
 	}
+
+	float lodLevel = float(int(uTime) % 8);
 	vec3 voxelCoord = rayPosition;
 	vec3 stepDir = sign(1./rayDirection);
-	vec3 select = sign(1./rayDirection) * 0.5 + 0.5;
+	vec3 select = (sign(1./rayDirection) * 0.5 + 0.5);
 	vec3 planes = floor(voxelCoord) + select;
 	vec3 delta = abs(1./rayDirection);
 	vec3 t = (planes - rayPosition) / rayDirection;
@@ -132,11 +134,10 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 	while(hitBoundingBox) {
 		vec3 texCoord = pixelCoordToTexCoord(voxelCoord);
 		if(max(max(texCoord.x, texCoord.y), texCoord.z) >= 1. || min(min(texCoord.x, texCoord.y), texCoord.z) <= 0.) break;
-		if(texture(uVoxelTexture, texCoord).x != 0) {
+		if(textureLod(uVoxelTexture, texCoord, lodLevel).x != 0) {
 			hit = true;
 			break;
 		}
-
 
 
 		if(t.x < t.y) {
@@ -209,4 +210,5 @@ void main() {
 
 	lightness = max(lightness, 0.25);
 	FragColor = vec4(info.hit? color * lightness : environmentColor(rayDirection), 1.0);
+	//FragColor = vec4(pow(FragColor.xyz, vec3(1./2.2)), 1.);
 }
