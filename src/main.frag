@@ -40,6 +40,8 @@ struct rayInfo {
 	vec3 normal;
 	vec2 uv;
 	vec3 position;
+
+	int count;
 };
 
 rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
@@ -49,26 +51,26 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 	int bbHitAxis = 0;
 
 	vec3 tMin = (vec3(0) - rayPosition) / rayDirection;
-	vec3 tMax = (vec3(uTextureDimension) - rayPosition) / rayDirection;
+	vec3 bbtMax = (vec3(uTextureDimension) - rayPosition) / rayDirection;
 	float temp;
 
-	if(tMin.x > tMax.x) {
-		temp = tMax.x;
-		tMax.x = tMin.x;
+	if(tMin.x > bbtMax.x) {
+		temp = bbtMax.x;
+		bbtMax.x = tMin.x;
 		tMin.x = temp;
 	}
-	if(tMin.y > tMax.y) {
-		temp = tMax.y;
-		tMax.y = tMin.y;
+	if(tMin.y > bbtMax.y) {
+		temp = bbtMax.y;
+		bbtMax.y = tMin.y;
 		tMin.y = temp;
 	}
-	if(tMin.z > tMax.z) {
-		temp = tMax.z;
-		tMax.z = tMin.z;
+	if(tMin.z > bbtMax.z) {
+		temp = bbtMax.z;
+		bbtMax.z = tMin.z;
 		tMin.z = temp;
 	}
 
-	if((tMin.x > tMax.y) || (tMin.y > tMax.x)) {
+	if((tMin.x > bbtMax.y) || (tMin.y > bbtMax.x)) {
 		hitBoundingBox = false;
 	}
 
@@ -77,9 +79,9 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 		normal = vec3(0., 1., 0.);
 		bbHitAxis = 1;
 	}
-	if(tMax.y < tMax.x) tMax.x = tMax.y;
+	if(bbtMax.y < bbtMax.x) bbtMax.x = bbtMax.y;
 
-	if((tMin.x > tMax.z) || (tMin.z > tMax.x)) {
+	if((tMin.x > bbtMax.z) || (tMin.z > bbtMax.x)) {
 		hitBoundingBox = false;
 	}
 
@@ -88,19 +90,19 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 		normal = vec3(0., 0., 1.);
 		bbHitAxis = 2;
 	}
-	if(tMax.z < tMax.x) {
-		tMax.x = tMax.z;
+	if(bbtMax.z < bbtMax.x) {
+		bbtMax.x = bbtMax.z;
 	}
 
-	if(tMin.x > tMax.x) {
-		temp = tMax.x;
-		tMax.x = tMin.x;
+	if(tMin.x > bbtMax.x) {
+		temp = bbtMax.x;
+		bbtMax.x = tMin.x;
 		tMin.x = temp;
 	}
 
-	if(tMin.x < 0. && tMax.x < 0.) hitBoundingBox = false;
+	if(tMin.x < 0. && bbtMax.x < 0.) hitBoundingBox = false;
 	if(!(tMin.x < 0.)) { 
-		rayPosition += rayDirection * (tMin.x + 0.08);
+		rayPosition += rayDirection * (tMin.x + 0.001);
 	}
 
 
@@ -122,70 +124,83 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 			break;
 	}
 
-	float lodLevel = float(int(uTime) % 8);
-	vec3 voxelCoord = rayPosition;
-	vec3 stepDir = sign(1./rayDirection);
-	vec3 select = (sign(1./rayDirection) * 0.5 + 0.5);
-	vec3 planes = floor(voxelCoord) + select;
-	vec3 delta = abs(1./rayDirection);
-	vec3 t = (planes - rayPosition) / rayDirection;
-	vec3 hitPos = voxelCoord;
+	float lodLevel = float(int(uTime)/2 % 6); 
+	//float lodLevel = 1.; 
+	float lodPow = pow(2., lodLevel);
+
+	vec3 tDelta = abs(1./rayDirection) * lodPow;
+	vec3 voxelPos = rayPosition;
+	vec3 pStep = sign(1./rayDirection) * lodPow;
+	// JUST this line was aided (not entirely written!) but AIDED by gemini in order to get it to be right.
+	// these parts were helped by gemini: vec3 tMax = (floor(voxelPos / lodPow) * lodPow + ((pStep/lodPow) * 0.5 + 0.5) * lodPow - rayPosition) / rayDirection;
+	//                                                                ^^^^^^^^^^^^^^^^^^          ^^^^^^^              ^^^^^^^^^
+	// i wasn't sure how to use lodPow with tmax correctly but the solution makes sense.
+	// lowkey dissapointed I wasn't able to figure it out on my own or find a solution online though
+	vec3 tMax = (floor(voxelPos / lodPow) * lodPow + ((pStep/lodPow) * 0.5 + 0.5) * lodPow - rayPosition) / rayDirection;
+	rayInfo info;
+	info.hit = false;
+
+	int count = 0;
+	int axis = bbHitAxis;
+	info.position = rayPosition;
 
 	while(hitBoundingBox) {
-		vec3 texCoord = pixelCoordToTexCoord(voxelCoord);
-		if(max(max(texCoord.x, texCoord.y), texCoord.z) >= 1. || min(min(texCoord.x, texCoord.y), texCoord.z) <= 0.) break;
-		if(textureLod(uVoxelTexture, texCoord, lodLevel).x != 0) {
-			hit = true;
+		if((voxelPos.x > float(uTextureDimension)) || (voxelPos.y > float(uTextureDimension)) || (voxelPos.z > float(uTextureDimension))
+			||
+		(voxelPos.x < 0.) || (voxelPos.y < 0.) || (voxelPos.z < 0.)) {
 			break;
 		}
 
+		vec3 texCoord = pixelCoordToTexCoord(voxelPos);
+		if(textureLod(uVoxelTexture, texCoord, lodLevel).x != 0) {
+			info.hit = true;
+			break;
+		}
 
-		if(t.x < t.y) {
-			if(t.x < t.z) {
-				float tAxis = t.x;
-				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
-				hitPos = rayPosition + rayDirection * tAxis;
-				voxelUV = localPos.yz;
-				voxelCoord.x += stepDir.x;
-				normal = vec3(1., 0., 0.);
-				t.x += delta.x;
+		info.position = rayPosition + rayDirection * (0.001 + min(min(tMax.x, tMax.y), tMax.z)); // 0.001 solves floating point precision errors for reasons i believe mortals cannot comprehend
+
+
+		if(tMax.x < tMax.y) {
+			if(tMax.x < tMax.z) {
+				voxelPos.x += pStep.x;
+				axis = 0;
+				tMax.x += tDelta.x;
 			} else {
-				float tAxis = t.z;
-				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
-				hitPos = rayPosition + rayDirection * tAxis;
-				voxelUV = localPos.xy;
-				voxelCoord.z += stepDir.z;
-				normal = vec3(0., 0., 1.);
-				t.z += delta.z;
+				voxelPos.z += pStep.z;
+				axis = 2;
+				tMax.z += tDelta.z;
 			}
 		} else {
-			if(t.y < t.z) {
-				float tAxis = t.y;
-				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
-				hitPos = rayPosition + rayDirection * tAxis;
-				voxelUV = localPos.xz;
-				voxelCoord.y += stepDir.y;
-				normal = vec3(0., 1., 0.);
-				t.y += delta.y;
+			if(tMax.y < tMax.z) {
+				voxelPos.y += pStep.y;
+				axis = 1;
+				tMax.y += tDelta.y;
 			} else {
-				float tAxis = t.z;
-				vec3 localPos = rayPosition + rayDirection * tAxis - floor(voxelCoord);
-				hitPos = rayPosition + rayDirection * tAxis;
-				voxelUV = localPos.xy;
-				voxelCoord.z += stepDir.z;
-				normal = vec3(0., 0., 1.);
-				t.z += delta.z;
+				voxelPos.z += pStep.z;
+				axis = 2;
+				tMax.z += tDelta.z;
 			}
 		}
+		count++;
+		//if(count++ > 1000) break;
+	}
+	switch(axis) {
+		case 0:	
+			normal = vec3(1, 0, 0);
+			break;
+		case 1:	
+			normal = vec3(0, 1, 0);
+			break;
+		case 2:	
+			normal = vec3(0, 0, 1);
+			break;
 	}
 
-	normal *= -stepDir;
 
-	rayInfo info;
-	info.hit = hit;
+	normal *= -pStep / lodPow;
+	info.count = count;
 	info.normal = normal;
-	info.uv = voxelUV;
-	info.position = hitPos;
+	info.uv = vec2(0);
 
 	return info;
 }
@@ -205,10 +220,13 @@ void main() {
 	vec3 color = texture(uFaceTexture, info.uv).xyz;
 	//FragColor = vec4(hit? color *  (dot(normal, sunDirection) * 0.5 + 0.5): environmentColor(rayDirection) + float(hitBoundingBox) * 0.1, 1.0);
 	float lightness = dot(info.normal, sunDirection);
-	rayInfo shadowInfo = castRay(info.position + info.normal * 0.001, sunDirection);
+	rayInfo shadowInfo = castRay(info.position + info.normal * 0.01, sunDirection);
 	if(shadowInfo.hit) lightness = 0.;
 
 	lightness = max(lightness, 0.25);
-	FragColor = vec4(info.hit? color * lightness : environmentColor(rayDirection), 1.0);
+	//FragColor = vec4(info.hit? color * lightness : environmentColor(rayDirection), 1.0);
+	//FragColor = vec4(info.hit? vec3(1. / (float(info.count) / 10.)): environmentColor(rayDirection), 1.0);
+	//FragColor = vec4(info.hit? info.position / float(uTextureDimension): environmentColor(rayDirection), 1.0);
+	FragColor = vec4(info.hit? info.position / float(uTextureDimension) * lightness: environmentColor(rayDirection), 1.0);
 	//FragColor = vec4(pow(FragColor.xyz, vec3(1./2.2)), 1.);
 }

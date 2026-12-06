@@ -16,7 +16,7 @@
 #define WIDTH 800
 #define HEIGHT 600
 
-#define TEXTURE_DIMENSION 512
+#define TEXTURE_DIMENSION 256
 
 struct progstate {
 	SDL_Window *window;
@@ -205,29 +205,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 
 	GLubyte *temp_octree_data = calloc((TEXTURE_DIMENSION / 2) * (TEXTURE_DIMENSION / 2) * (TEXTURE_DIMENSION / 2), sizeof(GLubyte));
 
-	for(int i = 1; i < 8; ++i) {
-		/*int octree_dimension = TEXTURE_DIMENSION / pow(2, i);
-		for(int width = 0; width < octree_dimension; ++width) {
-			for(int height = 0; height < octree_dimension; ++height) {
-				for(int depth = 0; depth < octree_dimension; ++depth) {
-					temp_octree_data[width + height * octree_dimension + depth * octree_dimension * octree_dimension] = 0;
-
-					for(int minor_width = 0; minor_width <= i; ++minor_width) {
-						for(int minor_height = 0; minor_height <= i; ++minor_height) {
-							for(int minor_depth = 0; minor_depth <= i; ++minor_depth) {
-								int total_width = width * i + minor_width;
-								int total_height = height * i + minor_height;
-								int total_depth = depth * i + minor_depth;
-								if(st->voxel_data[total_width + total_height * octree_dimension + total_depth * octree_dimension * octree_dimension] != 0) {
-									temp_octree_data[width + height * octree_dimension + depth * octree_dimension * octree_dimension] = 1;
-								}
-							}
-						}
-					}
-
-				}
-			}
-		}*/
+	for(int i = 1; i < 6; ++i) {
 		int division_size = 1;
 		for(int j = 0; j < i; ++j) {
 			division_size *= 2;
@@ -327,6 +305,7 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
 
 SDL_AppResult SDL_AppIterate(void *appstate) {
 	struct progstate *st = appstate;
+	uint64_t start_time = SDL_GetTicks();
 
 	const _Bool *kbd_state = SDL_GetKeyboardState(NULL);
 
@@ -383,5 +362,8 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 
 	SDL_GL_SwapWindow(st->window);
+
+	uint64_t end_time = SDL_GetTicks();
+	printf("frametime: %zi\n", end_time - start_time);
 	return SDL_APP_CONTINUE;
 }
