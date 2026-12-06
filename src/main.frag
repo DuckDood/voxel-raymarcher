@@ -187,12 +187,15 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 	switch(axis) {
 		case 0:	
 			normal = vec3(1, 0, 0);
+			info.uv = fract(info.position).yz;
 			break;
 		case 1:	
 			normal = vec3(0, 1, 0);
+			info.uv = fract(info.position).xz;
 			break;
 		case 2:	
 			normal = vec3(0, 0, 1);
+			info.uv = fract(info.position).xy;
 			break;
 	}
 
@@ -200,7 +203,6 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 	normal *= -pStep / lodPow;
 	info.count = count;
 	info.normal = normal;
-	info.uv = vec2(0);
 
 	return info;
 }
@@ -224,9 +226,9 @@ void main() {
 	if(shadowInfo.hit) lightness = 0.;
 
 	lightness = max(lightness, 0.25);
-	//FragColor = vec4(info.hit? color * lightness : environmentColor(rayDirection), 1.0);
+	FragColor = vec4(info.hit? color * lightness : environmentColor(rayDirection), 1.0);
 	//FragColor = vec4(info.hit? vec3(1. / (float(info.count) / 10.)): environmentColor(rayDirection), 1.0);
 	//FragColor = vec4(info.hit? info.position / float(uTextureDimension): environmentColor(rayDirection), 1.0);
-	FragColor = vec4(info.hit? info.position / float(uTextureDimension) * lightness: environmentColor(rayDirection), 1.0);
+	//FragColor = vec4(info.hit? info.position / float(uTextureDimension) * lightness: environmentColor(rayDirection), 1.0);
 	//FragColor = vec4(pow(FragColor.xyz, vec3(1./2.2)), 1.);
 }
