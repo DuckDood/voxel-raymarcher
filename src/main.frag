@@ -124,8 +124,8 @@ rayInfo castRay(vec3 rayPosition, vec3 rayDirection) {
 			break;
 	}
 
-	float lodLevel = float(int(uTime)/2 % 6); 
-	//float lodLevel = 1.; 
+	//float lodLevel = float(int(uTime)/2 % 6); 
+	float lodLevel = 0.; 
 	float lodPow = pow(2., lodLevel);
 
 	vec3 tDelta = abs(1./rayDirection) * lodPow;

@@ -252,7 +252,8 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
 	SDL_DestroySurface(dirt_texture_im);
 	
 
-	st->cam_rotation = (vec3){0};
+	st->cam_rotation = (vec3){0.3, 0.8, 0.};
+	st->cam_pos = (vec3){20, 120.1, 20};
 
 	return SDL_APP_CONTINUE;
 }
